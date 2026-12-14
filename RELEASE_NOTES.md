@@ -1,3 +1,7 @@
+# 0.2.22
+
+- **Smart Idle-telemetri uden tab af ydelse eller kvalitet**: Når overlayet er skjult og musikken ikke spiller (idle), drosles Home Assistant-telemetrien (`Spectrum Telemetri` og `Lydsynkronisering`) fra 1 sekund til 30 sekunder med deduplikering, så uændrede idle-tilstande ikke genererer unødig trafik i HA's state machine. Under aktiv afspilning, synligt overlay eller debug-tilstand kører 1s-telemetri, FFT, lydsynkronisering og rendering 100 % uændret.
+
 # 0.2.21
 
 - **Gendannet `SCALING_MODE_NORMALIZED` for Sendspin**: Rettet fejl hvor `SCALING_MODE_AS_PLAYED` gav 0 i amplitude på Raspberry Pi/kiosk-enheder, fordi den lokale højttalervolumen er sat til 0 (musikken afspilles via netværk til Sonos).

@@ -150,38 +150,59 @@ public final class SpectrumVisualizerPlugin implements KioskPlugin {
         }
     };
 
+    private String lastPublishedTelemetrySummary = "";
+    private String lastPublishedAudioSync = "";
+
+    private boolean isVisualizerActiveForTelemetry() {
+        return overlayActive() || debugEnabled || "playing".equalsIgnoreCase(mediaState);
+    }
+
     private final Runnable telemetryTick = new Runnable() {
         @Override public void run() {
             if (host == null) return;
             publishTelemetry();
-            main.postDelayed(this, 1000L);
+            long nextDelayMs = isVisualizerActiveForTelemetry() ? 1000L : 30000L;
+            main.postDelayed(this, nextDelayMs);
         }
     };
 
     private void publishTelemetry() {
         if (host == null) return;
         try {
-            long age = digitalLastFrameAtMs <= 0 ? -1 : Math.max(0L, android.os.SystemClock.elapsedRealtime() - digitalLastFrameAtMs);
+            boolean active = isVisualizerActiveForTelemetry();
+            String ageStr;
+            if (!active) {
+                ageStr = "idle";
+            } else {
+                long age = digitalLastFrameAtMs <= 0 ? -1 : Math.max(0L, android.os.SystemClock.elapsedRealtime() - digitalLastFrameAtMs);
+                ageStr = age + "ms";
+            }
             String syncStr = speakerSync != null ? (speakerSync.getState() + "|" + speakerSync.getActiveSpeakerName() + "|" + speakerSync.getEffectiveDelayMs() + "ms") : "none";
             String scaleStr = "Følg volumen (som spillet)".equals(amplitudeScaling)
                     ? String.format(java.util.Locale.ROOT, "Volumen (%.0f%%)", mediaVolume * 100f)
                     : "Normaliseret";
             String summary = String.format(java.util.Locale.ROOT,
-                    "Kilde: %s | Skalering: %s | Session: %d | Delay: %s | Alder: %dms | Peak: %d (RMS: %.1f) | Overlay: %s | Media: %s (%s)",
+                    "Kilde: %s | Skalering: %s | Session: %d | Delay: %s | Alder: %s | Peak: %d (RMS: %.1f) | Overlay: %s | Media: %s (%s)",
                     source,
                     scaleStr,
                     digitalAudioSessionId,
                     syncStr,
-                    age,
-                    digitalWaveformPeak,
-                    digitalWaveformRms,
+                    ageStr,
+                    active ? digitalWaveformPeak : 0,
+                    active ? digitalWaveformRms : 0f,
                     overlayActive() ? "aktiv" : "skjult",
                     mediaEntity.isEmpty() ? "ingen" : mediaEntity,
                     mediaState.isEmpty() ? "ukendt" : mediaState);
-            host.publishTextSensor("telemetry", "Spectrum Telemetri", summary);
+            if (!summary.equals(lastPublishedTelemetrySummary)) {
+                lastPublishedTelemetrySummary = summary;
+                host.publishTextSensor("telemetry", "Spectrum Telemetri", summary);
+            }
             if (speakerSync != null) {
-                host.publishTextSensor("audio_sync", "Lydsynkronisering",
-                        speakerSync.getState() + "|" + speakerSync.getActiveSpeakerName() + "|" + speakerSync.getEffectiveDelayMs());
+                String audioSyncVal = speakerSync.getState() + "|" + speakerSync.getActiveSpeakerName() + "|" + speakerSync.getEffectiveDelayMs();
+                if (!audioSyncVal.equals(lastPublishedAudioSync)) {
+                    lastPublishedAudioSync = audioSyncVal;
+                    host.publishTextSensor("audio_sync", "Lydsynkronisering", audioSyncVal);
+                }
             }
         } catch (Throwable ignored) {}
     }
